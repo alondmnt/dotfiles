@@ -42,9 +42,7 @@ Without a local clone, use a GitHub comparison addressed by those SHAs or clone 
 repository. Do not use a moving `gh pr diff` as though it were pinned.
 
 If the user supplied base and head refs, a branch comparison, or two SHAs without a PR,
-resolve them to immutable SHAs and review that pair directly. Record that PR description,
-comments, and contributor engagement are unavailable rather than asking the user to choose
-an unrelated open PR. Only list open PRs when no review target was supplied at all.
+resolve them to immutable SHAs and review that pair directly. Treat that comparison as the review target. Only list open PRs when no review target was supplied at all.
 
 **Pin both ends of the diff.** Record the base SHA and head SHA from PR metadata or the
 resolved comparison refs. Read
@@ -66,17 +64,14 @@ written after the hypothesis only contains claims the hypothesis already covers.
 the load-bearing ones (roughly 5-15 on a normal PR) and rank them by what breaks if the claim
 is false.
 
-By the end of the review every claim carries one of three dispositions: **falsified** (that's
+In your working notes, give each load-bearing claim one of three dispositions: **falsified** (that's
 a finding), **verified** (say how, and prefer a check you ran over a passage you read), or
-**unverified** (name the check that would settle it). An unchecked load-bearing claim is
-itself a finding - a review that leaves the riskiest claim untested hasn't covered the PR,
-however many findings it returns.
+**unverified** (name the check that would settle it). Surface material unverified claims as verification limits. A demonstrated coverage defect belongs in the findings.
 
 **Step 3 — Work the four lenses:**
 
 Read the diff and the surrounding code, applying the techniques in
-`references/review_techniques.md`, then put the claim list through four lenses. Each lens
-must report. A lens with nothing to say is usually a lens that wasn't run.
+`references/review_techniques.md`, then examine the claims through the applicable lenses. Keep these as working prompts.
 
 - **Lens 0 — repository and delivery contract.** Does the change obey the repo's own rules:
   repository instruction files such as `AGENTS.md` or `CLAUDE.md`,
@@ -94,24 +89,16 @@ must report. A lens with nothing to say is usually a lens that wasn't run.
   commit messages, and the docstrings say it does? Where they disagree, the code is the
   ground truth and the mismatch is the finding.
 
-Three rules make the roster adversarial rather than decorative:
-
-- **No empty lens.** If a lens finds no defect, state the single strongest assumption it is
-  leaning on and why that assumption is plausible. Don't manufacture cosmetics to fill a
-  quota - an honest assumption is more useful to the human than a nitpick.
-- **Independent detection raises confidence, not severity.** When two lenses reach the same
-  finding by different routes, record the agreement and raise confidence if warranted.
-  Severity still follows consequence and likelihood; lens overlap alone never promotes it.
-- **Break the self-review trap.** If a lens comes up empty, read the relevant code bottom-up,
-  state each function's contract before reading its body, and assume every external input
-  could be malformed and every artifact load could silently return the wrong thing.
+If a risky claim looks sound, trace it from the caller back to its inputs and record the
+assumption on which it depends. Independent evidence can raise confidence. Severity follows
+the consequence and likelihood of the defect.
 
 Do **not** read PR comments or linked issue comments during Steps 2 and 3 — reading them first anchors you to others' framing and weakens independent analysis.
 
 **Step 4 — Fetch comments and refine:**
 
 If the target is a branch or SHA comparison without a PR, skip comment fetching and continue
-to self-refutation. Keep PR communication and contributor engagement marked unavailable.
+to self-refutation. Use the pinned code as evidence.
 
 Run in parallel:
 - `gh pr view <number> --comments`
@@ -153,7 +140,7 @@ This step matters most on a collaborator's PR. Ten findings with three wrong one
 reads as gatekeeping, costs the author more time than it saves, and teaches them to discount
 the seven that were right.
 
-Then write the review output using the format below. Include the contributor engagement assessment. Do **not** draft a contributor-facing comment yet — wait for the reviewer to discuss findings and ask for one. See the "Contributor comment" section for guidelines when that time comes.
+Write the review for the requester. Draft a contributor-facing comment only when asked.
 
 **Review:**
 
@@ -268,65 +255,29 @@ that makes it recognisable. Read that file before forming findings.
 
 ## Output format
 
-Adapt the format to the PR. Don't force rigid sections when they add no value. The core deliverables are:
+Open with the pinned base and head and whether the reviewer had independent context.
+Lead with actionable findings in severity order. Close with the checks you ran, their
+results, and any material limits. If no finding survived verification, say so.
 
-### Orientation
-What this PR does, why, and what it touches. Keep it short — the reviewer should understand scope in 30 seconds. State the pinned base and head SHAs, and whether the review ran isolated or in the main session.
+For each finding, check the behaviour at base and head and label its origin.
 
-### Claim ledger
-The load-bearing claims from Step 2, each marked falsified / verified / unverified. One line
-each. This is the coverage statement for the review: it tells the human what was actually
-tested, which a findings list on its own never does.
+- **Introduced regression** covers a defect the change adds or makes worse. Name the
+  behaviour that differs at head.
+- **Incomplete fix** covers a defect already present at base that persists within the
+  change's stated scope. Identify the claim and the case it misses.
+- **Unrelated pre-existing issue** covers behaviour already present at base and outside
+  the change's scope. Mention it briefly as a follow-up if it warrants action.
 
-### Change map
-A table grouping changes by area, with risk level (Low / Medium / High) and a one-line "why risky" for anything Medium or High.
+Give the location, triggering condition, consequence, evidence and smallest useful
+correction. Include the countercheck that ruled out a plausible alternative explanation.
+If origin or impact is uncertain, identify the missing evidence. Severity is a separate
+judgement: use Blocker for a likely merge-gating defect, Important for meaningful
+correctness or coverage failures, and Suggestion for lower-impact improvements.
 
-### Findings (prioritised)
-Each finding needs:
-- **Severity**: Blocker / Important / Suggestion
-- **Title**: one line
-- **Evidence**: `path:line-range` or function name + searchable token
-- **Why it matters**: what breaks, what's silent, what's unverified
-- **Refutation attempted**: what you checked to try to kill this finding, and what you found
-- **Confidence**: High / Med / Low
-- **Recommendation**: what to do about it
-
-Severity guidance:
-- **Blocker**: merge should wait because a likely defect changes core behaviour, corrupts data,
-  invalidates decision-grade or published output, bypasses a required safety boundary, or
-  leaves a load-bearing defect demonstrably undetectable
-- **Important**: meaningful correctness edge-case, weakened tests/evals, missing coverage for
-  core behaviour, parameter silently ignored, dead code that misleads, or a latent-unsafe
-  path unguarded against a plausible wrong invocation (safe-as-invoked ≠ safe)
-- **Suggestion**: cleanup, stale references, minor inconsistency, nice-to-have tests
-
-When two lenses reached a finding independently, say which two and reflect that in
-confidence without mechanically changing severity.
-
-### Assumptions surfaced
-For each lens that returned no defect, the strongest assumption it was leaning on. These are
-the review's blind spots stated out loud, and they are often more useful to the human than a
-third Suggestion.
-
-### Follow-ups
-Unrelated bugs surfaced during review go here as one-paragraph drafts, not folded into the in-flight PR's findings. Keeps the PR one-feature.
-
-### Where the human should look
-Explicitly list the 3-5 specific files/locations the human reviewer should read themselves, with a one-line reason for each. The reviewer's time is scarce — direct it to the highest-leverage spots.
-
-### Questions for the author
-Only questions that materially reduce risk. Each must say why you need the answer and where in the code it matters.
-
-### Contributor engagement assessment
-Evaluate the PR for signs of thoughtful work vs low-engagement / unreviewed agent output. This is not about whether agents were used — it's about whether the contributor understands what they're submitting. Assess code and PR communication independently (a contributor may use agents for code but engage thoughtfully in discussion, or vice versa).
-
-Signals to look for:
-- **Code understanding:** Does new code reuse existing patterns and call into existing functions, or does it duplicate logic from scratch? Are unrelated changes bundled without explanation?
-- **PR communication:** Does the description explain implementation decisions, or just echo the issue text? Do responses to review comments engage with the questions asked, or summarise what was done?
-- **Slop markers:** Inconsistent formatting that doesn't match surrounding code. Mechanical edge-case handling (silent fallbacks, bare catches) without considering UX implications. Generic commit messages. Versioned storage keys and `// no-op` catch blocks as boilerplate. Complete rewrites between rounds submitted without any explanation of what changed or why — this is stronger signal than any single code quality issue.
-- **Cross-PR patterns:** If the contributor has prior PRs on the repo, check those interactions. Do they engage with questions or just post summaries of what they changed? This is stronger signal than any single PR.
-
-State your read briefly. This helps the reviewer calibrate how much architectural guidance to give vs comprehension questions to ask.
+Keep the claim ledger, change map and lens notes as working material. Include them when
+requested or when they help the reader decide what to do. Assess contributor engagement
+only when requested or when evidence from the PR discussion bears on a review decision.
+Ground that assessment in specific responses and changes.
 
 ---
 
