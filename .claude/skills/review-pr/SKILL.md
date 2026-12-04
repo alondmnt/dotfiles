@@ -5,6 +5,19 @@ description: Review a GitHub pull request or base-to-head change set for actiona
 
 # Review PR
 
+## Choose the reviewer before reading the diff
+
+If you helped plan or write the change, resolve the review target and hand it to a fresh
+session or sub-agent before inspecting the patch. Use the same isolation for a requested
+independent review, a merge gate, a reversal of prior project memory, or a review that
+depends on subtle provenance or artifact consistency. A clean checkout isolates files. The
+fresh reviewer must also start without the authoring conversation.
+
+Pass the repository, pinned base and head, PR number if available, and the user's review
+criteria. Leave hypotheses, expected findings and prior conclusions out of the handoff.
+A fresh reviewer can proceed directly. For quick triage in the authoring session, disclose
+the shared context. If an explicitly requested independent review cannot be isolated, say so.
+
 ## Scope
 
 Review the pinned change set: completeness, interfaces, migrations, tests, documentation,
@@ -159,25 +172,9 @@ We are a data science team. Our PRs touch ML pipelines, data transformations, mo
 - **Read beyond the diff.** Use the host's available file inspection and fast text-search
   capabilities, such as `rg`, to examine surrounding code when tracing data flows, verifying
   contracts, or checking for stale references. The diff alone is rarely sufficient.
-- **Carry the outside reviewer's disposition — you are usually the only reviewer.** A genuinely different model family rarely reviews our code, so the value has to come from *how* this review is run, not from who runs it. Assume code is safe only by how it happens to be invoked until proven otherwise, and escalate an unguarded path (above) rather than down-rate it because this run didn't trip it. Run isolated (see below).
+- **Carry the outside reviewer's disposition — you are usually the only reviewer.** A genuinely different model family rarely reviews our code, so the value has to come from *how* this review is run, not from who runs it. Assume code is safe only by how it happens to be invoked until proven otherwise, and escalate an unguarded path (above) rather than down-rate it because this run didn't trip it. Follow the isolation decision above.
 
 **Large PRs:** For PRs over ~500 lines, prioritise logic and pipeline files over generated outputs, data files, and lock files. State what you deprioritised and why.
-
-## Review isolation
-
-Run the review in a fresh session or sub-agent that never saw the author's working
-transcript. Isolate by default when any of these hold: you helped write or plan the change;
-the PR is merge-gating or decision-grade; the change reverses prior project memory; the
-review turns on subtle provenance or artifact consistency.
-
-Pass the isolated reviewer raw inputs only - PR number, base SHA, head SHA, repo path, and any
-explicitly relevant file paths. Do **not** pass suspected bugs, expected findings, prior
-conclusions, or your own private reasoning. A reviewer seeded with your hypothesis returns
-confirmation, not a second opinion, and it will read as agreement.
-
-Reviewing in the main session is fine for a quick triage pass. When you do, say so in the
-output and name the inherited context as a residual risk rather than leaving the reader to
-assume the review was independent.
 
 ## Evidence modes
 
